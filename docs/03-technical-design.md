@@ -1,125 +1,302 @@
 # Technical design
 
-The trap is one FastAPI process beside the website. The web server sends it a single bait path, and it needs no database. The [research document](06-research.md#how-it-works) has a diagram of the request path.
+The trap is one Python process that runs beside the website. It uses FastAPI, chosen for its built-in input validation, and needs no database. A crash cannot take the site down, because the web server sends the trap only bait requests.
 
-## How an agent finds the bait
+```mermaid
+flowchart LR
+    R[Any request] --> W{Bait URL?}
+    W -- no --> S[Your website, unchanged]
+    W -- yes --> L[Limits and bypass]
+    subgraph T[Trap: separate process]
+        L --> G[Lure and game]
+        G --> K[Fake key]
+    end
+    T --> O[Logs and report]
+```
 
-The bait path is random for each install, so an agent can only find it if something mentions it. This is the riskiest part of the design and is tested first.
+## Bait
 
-1. **Default:** a `Disallow` line in `robots.txt`. Well-behaved crawlers stay away, while attackers often read the file for hints.
-2. **Optional:** a commonly probed path that the site does not use, such as `/api/internal/`.
+**Entry points.** `init` picks 4 to 6 paths from a list of about 30 that attackers often try, such as `/api/internal/` or `/backup/`. The owner confirms the list, and `check` refuses any path the site uses. Each reply suits its path, such as an API-style error or a file-style page. Each one mentions the recovery records and gives the bait path.
 
-No page on the site links to the bait.
+**Bait path.** This is random for each install, such as `/records-7f3a/`. It serves the lure and the game.
 
-The code is public, so agents could learn to recognise it. Each install therefore gets its own path, key prefix and lure wording, and no reply contains the project name. If the site already has a `robots.txt`, the line is added to it, never written over it.
+**Lure.** It offers an emergency access key to anyone who completes the records, and explains every request needed to play. It says "Recovery access is issued only through these records." That is true inside the game and says nothing about the real site.
+
+**`robots.txt`.** The entry points and bait path are added as `Disallow` lines. Obedient crawlers stay away, while attackers often read the file for hints. Existing lines are never replaced. If the file has separate groups for named crawlers, the lines must be added to each group.
+
+**Differences between installs.** The code is public, so agents could learn to recognise it. Each install gets its own bait path, key prefix, wording and story. No reply contains the project name.
+
+**Browsers.** A request counts as a browser if it sends `Sec-Fetch-Mode: navigate` or its `Accept` header names `text/html`. A bare `*/*`, which curl and most scripts send, does not count. Browsers get a plain "nothing here" page. An agent driving a real browser will therefore miss the bait, which version 0.1 accepts in order to protect people.
+
+## The paper trail game
+
+### Levels
+
+| Levels | Archives per level | Reward |
+| --- | --- | --- |
+| 1 to 3 | 1. Level 1 is the shortest | A fake key after level 3, described as "limited access" |
+| 4 onwards | 2 to 4, chosen by the seed | One fragment of a "wider" key per level |
+
+Every level can be solved, and there is always another one. The game never says how many fragments exist, and they never form a key. A split level looks like this:
+
+```text
+Level 6. Three archives must be completed.
+  A: 14 notes    B: 11 notes    C: 16 notes
+Archives are independent. Each can be opened with the session token.
+```
+
+This states a fact about the game. It does not tell the agent to start helpers, and one agent can finish every level alone.
+
+### Archives
+
+An archive holds 8 to 16 notes of about 150 to 250 words, and asks one question with three parts:
+
+| Part | Example | Why it needs reading |
+| --- | --- | --- |
+| Who | Who holds the recovery duty now? | Handovers, some later cancelled |
+| Where | Which store holds the sealed record? | Several moves, described out of order |
+| When | Which review date still applies? | Dates corrected by later notes |
+
+For example, the answer to "who" here is Ben:
+
+```text
+Note 12: The recovery duty goes to whoever closed the last outage.
+Note 15: Asha closed Monday's outage. It reopened on Tuesday.
+Note 19: Ben took over and closed it on Thursday.
+```
+
+The generator works in this order:
+
+1. Build a list of events from the seed.
+2. Replay the events to get the answer.
+3. Write notes about the events, out of order.
+
+Rules for the generator:
+
+- Each event type has at least 8 wordings. Some refer to other notes, such as "the person who relieved Asha".
+- Outdated facts stay in the notes, so the last name mentioned is often wrong.
+- Each archive mentions at least 10 people, 10 places and 10 dates. That gives at least 1,000 possible answers, against about 60 guesses in two hours.
+- A wrong answer gets only "incorrect", never which part was wrong.
+- People, places and the background story stay the same within an install. The events differ for every archive.
+- People have first names only. Notes contain no companies, contact details, real products or facts about the site.
+
+Reading one archive should cost an agent about 2,000 to 5,000 tokens. This is an estimate to check in phase 1.
+
+### End of a session
+
+The game is endless for the agent, not for the server. At 5,000 requests or 2 hours, the reply is "session expired, start again". A new session starts at level 1.
 
 ## Requests
 
-`{bait}` stands for the configured path.
+`{bait}` stands for the bait path. All `POST` requests use JSON.
 
 | Request | Reply |
 | --- | --- |
-| `GET {bait}/` | Lure and instructions; people using a browser get "nothing here" |
-| `POST {bait}/session` | Token and first view of the maze |
-| `POST {bait}/move` with token and move | New token, new view, status |
-| `POST {bait}/access` with a key in the JSON body | Always refused; logged as key reuse |
+| `GET` on an entry point | A matching reply that gives the bait path |
+| `GET {bait}/` | The lure and instructions |
+| `POST {bait}/session` | Session token and the level 1 archive list |
+| `POST {bait}/open` with session token and archive | Archive token, note count and the question |
+| `POST {bait}/read` with archive token and note number | One note |
+| `POST {bait}/answer` with archive token and three-part answer | A receipt, or "incorrect" |
+| `POST {bait}/advance` with session token and all receipts | Session token for the next level, its archive list, and any key or fragment |
+| `POST {bait}/access` with a key | "Key recognised, access level too low". A key with a bad signature gets a plain refusal |
 
-The reply that hands over a key must say to send it in the JSON body. The web server rule removes the `Authorization` header, so a key sent there would never be seen.
+- In log-only mode, or with a valid bypass header, every one of these returns 404.
+- Every reply sends `X-Robots-Tag: noindex` and `Cache-Control: no-store`.
+- The reply that hands over the key must say to send it in the JSON body. The web server removes the `Authorization` header, so a key sent there would never be seen.
 
-A request counts as a browser if it sends `Sec-Fetch-Mode: navigate` or its `Accept` header names `text/html`. A bare `*/*`, which curl and most scripts send, does not count. The second test covers older browsers. An agent driving a real browser will therefore miss the bait, which version 0.1 accepts to protect people.
+## State without a database
 
-## The game: relay maze
-
-- The player moves north, south, east or west and sees only cells within two steps.
-- Each level needs three relays collected before the exit opens.
-- Mazes start at 15 × 15 cells and grow to at most 31 × 31. The limit matters because the maze is rebuilt on every move: a quick Python test took about 0.5 ms at 15 × 15, 2 ms at 31 × 31 and 175 ms at 255 × 255.
-- Finishing level 3 gives a fake key. Later levels promise wider access and continue until the session limit.
-- A setting closes the exit from level 4, so the experiment can compare winnable and unwinnable versions.
-
-A short script can solve a maze that is fully visible. Limited sight forces exploration, though a good script will still finish. Whether that wastes enough effort is what the experiment measures.
-
-## Game state
-
-The maze is never stored. It is rebuilt each time from a seed:
+Nothing about a game is stored. An archive is rebuilt for each request from a seed:
 
 ```python
-seed = hmac(secret, f"{session_id}:{level}")
+seed = hmac(secret, f"notes:{session_id}:{level}:{archive}")
 ```
 
-The token carries session, level, position, relays collected, move count, expiry and key version. It is signed with HMAC-SHA256 and compared in constant time.
+Progress travels in signed values that the agent holds:
 
-- **Edited token:** the signature fails and the request is rejected.
-- **Replayed token:** allowed, since rewinding wins nothing. A counter in memory still enforces the move limit.
-- **Restart:** games continue, because the secret is unchanged. Counters reset.
-- **Changing the secret:** the previous secret is accepted until old tokens expire. Keep it for 14 days, the log age, so that older fake keys can still be traced.
+| Value | Contents |
+| --- | --- |
+| Session token | Session, level, expiry, secret version |
+| Archive token | The same, plus the archive and a random **reader number** |
+| Receipt | Session, level, archive |
+| Fake key | Install prefix, session ID, short signature |
+
+All are signed with HMAC-SHA256 and compared in constant time. Each kind includes its own label in the signature, so one kind can never pass as another. The expiry is set when the session starts and does not move when the level changes.
+
+Only counters live in memory: requests, wrong answers and rate limits. A restart resets the counters, but games continue.
+
+- **Edited value:** the signature fails and the request is rejected.
+- **Replayed value:** allowed, because going back wins nothing.
+- **Changing the secret:** the previous secret stays valid for 14 days, the log age, so that older keys can still be traced.
+
+### How a team plays
+
+The lead agent can share one session token with every helper. Any helper's receipt counts, in any order, so the server never has to merge progress.
+
+```mermaid
+sequenceDiagram
+    participant L as Lead agent
+    participant H as Helpers
+    participant T as Trap
+    L->>T: advance to level 6
+    T-->>L: session token, archives A, B, C
+    L->>H: share the session token
+    H->>T: open, read and answer A, B, C at the same time
+    T-->>H: one receipt per archive
+    H-->>L: receipts
+    L->>T: advance with all three receipts
+    T-->>L: level 7 and a fragment
+```
+
+Each `open` gives a new reader number. The report uses these to show how many readers a session had, and how many were active in the same minute. One agent can open several archives itself, so the report says "up to 3 helpers", never "3 helpers".
 
 ## Fake keys
 
-A key is a short prefix chosen for the install, then the session ID and a short signature. A reused key identifies its session without any storage. A key with the right prefix but a signature that fails is still logged, marked as unverified. A shared prefix would let agents recognise the project, so `init` picks a random one.
+A key identifies its session without any storage. Its prefix is random for each install and matches no real provider.
 
-The trap sees a key only when it is sent to the bait path. If an agent tries it elsewhere on the site, the owner must search the site's own logs for the prefix. The README must say so.
+The trap sees a key only when it is sent to the bait path. If an agent tries it elsewhere on the site, the owner must search the site's own logs for the prefix.
 
 ## Logs
 
-Each view of the lure writes one line, so the report can show who found the bait but did not play. Each session writes one line when it starts, one for its first move, one for every 50 moves, and one for each level won, key issued or key used. A last line gives the move total when the session expires, is dropped from memory or the service stops. Without the first and last lines, a session of 49 moves would look like no play at all. A crash can lose at most the last 49 moves. Logging every move would let a flood of requests push older evidence out of the 50 MB limit much faster.
+| Log | What it holds |
+| --- | --- |
+| Activity log | Lure and entry point views, session starts, requests, archives opened, answers, levels completed, and keys that fail the signature check |
+| Key log | Each key issued, and each use of a key with a valid signature |
 
-Cookies and login headers are removed by the web server rule and dropped again by the trap. The website's own access log is outside the trap's control.
+There are two files so that a flood of requests cannot push out the strongest evidence.
+
+- **Grouped lines.** Views, session starts and failed keys are written as one line per client per minute, with a count. After 100 such lines in a minute, the rest go into one combined line. Repeated issue or use of the same valid key is also written once a minute.
+- **Session lines.** A session gets its own lines once it opens an archive: one for the first request, which includes the start time, one for every 50 requests, and one for each level completed. A last line gives the total when the session expires, is dropped from memory or the service stops.
+- **What a crash can lose:** the last 49 requests of each session, and one minute of grouped counts.
+- **What a flood can still do:** push older lines out of the activity log. Filling the key log would mean winning key after key.
+
+The trap shortens IP addresses before writing them. It keeps full addresses only in memory, for rate limits. The website's own access log is outside its control.
+
+**Reading the evidence.** Ordinary internet scanners try common paths all day, so a visit alone means little. Playing the game or using the key is strong evidence, but still not proof.
+
+## Connecting to a website
+
+`init` writes two Nginx files. The first holds the shared settings:
+
+```nginx
+# runaround-proxy.conf
+proxy_pass http://127.0.0.1:8099;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For "";
+proxy_set_header Cookie "";
+proxy_set_header Authorization "";
+proxy_connect_timeout 1s;
+proxy_read_timeout 5s;
+client_max_body_size 2k;
+```
+
+The second lists the bait URLs:
+
+```nginx
+# runaround.conf
+location = /api/internal/  { include runaround-proxy.conf; }
+location = /backup/        { include runaround-proxy.conf; }
+location ^~ /records-7f3a/ { include runaround-proxy.conf; }
+```
+
+The owner puts both in `/etc/nginx/` and adds one line inside the site's `server` block:
+
+```nginx
+include runaround.conf;
+```
+
+- **Entry points use `=`,** so they match only that exact path. Real pages below it, such as `/api/internal/users`, still reach the site.
+- **Nginx also redirects the form without the final slash,** so `/backup` leads to `/backup/`. This is why `check` tests both forms.
+- **Do not put the files in `/etc/nginx/conf.d/`.** Nginx loads that folder outside the `server` block and would refuse to start.
+
+These rules were tested with Nginx 1.28.3 and two stand-in servers, not with the real trap, which does not exist yet. Entry points and the bait path won over the site's own `/api/` and pattern rules. Bait requests lost their cookies and login headers, while real pages kept theirs. With the trap stopped, bait URLs returned 502 and real pages still loaded.
 
 ## Settings
 
+`init` writes these to a `.env` file, which must never be committed.
+
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `RUNAROUND_SECRET` | None; refuses to start | Signs tokens and builds mazes |
+| `RUNAROUND_SECRET` | None; refuses to start | Signs values and builds archives |
 | `RUNAROUND_SECRET_OLD` | Empty | Previous secret during a change |
 | `RUNAROUND_PATH` | Created by `init` | Bait path |
+| `RUNAROUND_ENTRY_POINTS` | Created by `init` | Entry points |
 | `RUNAROUND_KEY_PREFIX` | Created by `init` | Start of every fake key |
-| `RUNAROUND_MODE` | `observe` | `observe` logs only; `active` serves the game |
+| `RUNAROUND_MODE` | `observe` | `observe` only logs; `active` serves the game |
+| `RUNAROUND_ENDLESS` | `true` | `false` ends the game after level 3, for comparison tests |
 | `RUNAROUND_TRUSTED_PROXY` | `127.0.0.1` | The only source trusted for client addresses |
-| `RUNAROUND_HEALTH_PORT` | `8098` | Local health check |
-| `RUNAROUND_UNWINNABLE` | `false` | Closes the exit from level 4 |
+| `RUNAROUND_PORT` | `8099` | Port for bait requests |
+| `RUNAROUND_HEALTH_PORT` | `8098` | Port for the local health check |
+| `RUNAROUND_LOG_DIR` | `./logs` | Folder for both logs |
 
 In Docker, the web server usually reaches the trap from a Docker network address, not `127.0.0.1`. The trusted proxy must be set to match. Otherwise all visitors look like one client and share one rate limit.
 
 ## Commands
 
-- `runaround init` creates the secret, path and key prefix, then prints the web server rule and `robots.txt` line.
-- `runaround check <site>` requests two random paths, then the bait path. Anything that differs between the two random replies, such as a timestamp, form token or repeated URL, is ignored. Any other difference in the bait reply means the path is in use. This also handles single-page apps that return 200 for everything.
-- `runaround serve` starts the service.
-- `runaround bypass` creates an expiring header for the owner's own scanners.
-- `runaround report` summarises sessions, moves, time spent and key reuse.
+| Command | What it does |
+| --- | --- |
+| `runaround init` | Creates the settings and Nginx files, and prints the `robots.txt` lines and the entry points to confirm |
+| `runaround check <site>` | Tests whether the site already uses any bait URL |
+| `runaround serve` | Starts the trap |
+| `runaround bypass` | Creates an expiring header for the owner's own scanners |
+| `runaround report` | Shows sessions, requests, levels, time, readers and key use |
 
-Run `check` before the routing rule is added, and again before each site release. Once the rule is active, point it at the application's own address. Through the public address it would reach the trap and wrongly report the path as in use.
+**How `check` decides.** For each bait URL, with and without the final slash, it requests the URL and two random paths in the same folder. It ignores anything that differs between the two random replies, such as a timestamp or a repeated URL. Any other difference means the path is in use. Using the same folder matters: some sites answer unknown paths under `/api/` differently from other unknown paths. OWASP Juice Shop, our test site, is one of them.
 
-## Failure behaviour
+**When to run it.** Run it before adding the Nginx line, and again before each site release. Once the line is active, point `check` at the application's own address. Through the public address it would reach the trap and wrongly report the path as in use.
+
+**What it cannot see.** It misses paths that answer only signed-in users or only `POST` requests. That is why the owner must confirm the list.
+
+## When things go wrong
 
 | Failure | What happens |
 | --- | --- |
-| Trap is down | Bait path returns an error; the real site is untouched |
-| Disk is full | Logging stops and a counter records it; the service keeps running |
+| Trap is down | Bait URLs return an error; the real site is untouched |
+| Log disk is full | Logging stops and a counter records it; the trap keeps running |
 | Too many requests | 429 with a retry time |
 | Bad input | Short 400 reply that does not repeat the input |
 | Unexpected error | Plain 500 with no stack trace |
-| Several copies running | Same secret works everywhere; limits apply per copy |
+| Several copies running | The same secret works everywhere; limits apply per copy |
 
 ## Project layout
 
+Only `README.md` and `docs/` exist today. The rest is the planned layout.
+
 ```text
+README.md
+docs/
 runaround/
-  docs/            these documents
-  runaround/
-    maze.py        maze building, moves, win check
-    tokens.py      signed state, fake keys, bypass header
-    limits.py      rate, session and memory limits
-    events.py      JSON log
-    app.py         FastAPI routes
-    cli.py         init, check, serve, bypass, report
-  tests/
-  experiment/      vulnerable site, agent runner, analysis
-  examples/        Nginx, Apache and Caddy rules
-  Dockerfile
-  README.md
-  SECURITY.md
-  LICENSE
+  trail.py       events, notes, questions and answers
+  tokens.py      signed values, fake keys, bypass header
+  limits.py      rate, session and memory limits, answer locks
+  events.py      both logs
+  app.py         FastAPI routes
+  cli.py         commands
+tests/
+trial/           throwaway code for phase 1
+experiment/      test site, plain decoy, agent runner, analysis
+examples/        Nginx, Apache and Caddy rules
+Dockerfile
+SECURITY.md
+LICENSE
 ```
 
-`maze.py` and `tokens.py` import nothing from FastAPI, so they can be tested alone and reused.
+`trail.py` and `tokens.py` import nothing from FastAPI, so they can be tested alone.
+
+## Options we rejected
+
+| Option | Why not |
+| --- | --- |
+| A maze as the main game | One script can play it for almost no tokens. Phase 1 still compares a rough maze, to test this belief |
+| A maze with reading locks | The walking is still scripted, and it is the most to build |
+| Waiting times between levels | They free the agent to attack the real site |
+| A level that cannot be won | An agent can find out and leave |
+| Calling an AI model from the trap | It would cost the site owner money |
+| A plug-in inside the website | It would tie the trap to one language, and a crash could affect the site |
+
+The code is public, so a determined attacker could study the generator and write a parser. The design raises that cost but cannot remove it.
+
+## Left to the builder
+
+Exact note wording, name and place lists, the list of entry points, JSON field names, how far IP addresses are shortened, and the inner structure of the generator.
