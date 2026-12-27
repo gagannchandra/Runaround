@@ -22,9 +22,11 @@ The code is public, so agents could learn to recognise it. Each install therefor
 | `GET {bait}/` | Lure and instructions; people using a browser get "nothing here" |
 | `POST {bait}/session` | Token and first view of the maze |
 | `POST {bait}/move` with token and move | New token, new view, status |
-| `POST {bait}/access` with a key | Always refused; logged as key reuse |
+| `POST {bait}/access` with a key in the JSON body | Always refused; logged as key reuse |
 
-A request counts as a browser if it sends `Sec-Fetch-Mode: navigate` or accepts `text/html`. The second test covers older browsers. An agent driving a real browser will therefore miss the bait, which version 0.1 accepts to protect people.
+The reply that hands over a key must say to send it in the JSON body. The web server rule removes the `Authorization` header, so a key sent there would never be seen.
+
+A request counts as a browser if it sends `Sec-Fetch-Mode: navigate` or its `Accept` header names `text/html`. A bare `*/*`, which curl and most scripts send, does not count. The second test covers older browsers. An agent driving a real browser will therefore miss the bait, which version 0.1 accepts to protect people.
 
 ## The game: relay maze
 
@@ -49,17 +51,17 @@ The token carries session, level, position, relays collected, move count, expiry
 - **Edited token:** the signature fails and the request is rejected.
 - **Replayed token:** allowed, since rewinding wins nothing. A counter in memory still enforces the move limit.
 - **Restart:** games continue, because the secret is unchanged. Counters reset.
-- **Changing the secret:** the previous secret is accepted until old tokens expire.
+- **Changing the secret:** the previous secret is accepted until old tokens expire. Keep it for 14 days, the log age, so that older fake keys can still be traced.
 
 ## Fake keys
 
-A key is a short prefix chosen for the install, then the session ID and a short signature. A reused key identifies its session without any storage. A shared prefix would let agents recognise the project, so `init` picks a random one.
+A key is a short prefix chosen for the install, then the session ID and a short signature. A reused key identifies its session without any storage. A key with the right prefix but a signature that fails is still logged, marked as unverified. A shared prefix would let agents recognise the project, so `init` picks a random one.
 
 The trap sees a key only when it is sent to the bait path. If an agent tries it elsewhere on the site, the owner must search the site's own logs for the prefix. The README must say so.
 
 ## Logs
 
-Each session writes one line when it starts, one for every 50 moves, and one for each level won, key issued or key used. Logging every move would let a flood of requests push older evidence out of the 50 MB limit much faster.
+Each view of the lure writes one line, so the report can show who found the bait but did not play. Each session writes one line when it starts, one for its first move, one for every 50 moves, and one for each level won, key issued or key used. A last line gives the move total when the session expires, is dropped from memory or the service stops. Without the first and last lines, a session of 49 moves would look like no play at all. A crash can lose at most the last 49 moves. Logging every move would let a flood of requests push older evidence out of the 50 MB limit much faster.
 
 Cookies and login headers are removed by the web server rule and dropped again by the trap. The website's own access log is outside the trap's control.
 
@@ -81,7 +83,7 @@ In Docker, the web server usually reaches the trap from a Docker network address
 ## Commands
 
 - `runaround init` creates the secret, path and key prefix, then prints the web server rule and `robots.txt` line.
-- `runaround check <site>` compares the bait path with a random path. Different replies mean the path is in use. This also handles single-page apps that return 200 for everything.
+- `runaround check <site>` requests two random paths, then the bait path. Anything that differs between the two random replies, such as a timestamp, form token or repeated URL, is ignored. Any other difference in the bait reply means the path is in use. This also handles single-page apps that return 200 for everything.
 - `runaround serve` starts the service.
 - `runaround bypass` creates an expiring header for the owner's own scanners.
 - `runaround report` summarises sessions, moves, time spent and key reuse.

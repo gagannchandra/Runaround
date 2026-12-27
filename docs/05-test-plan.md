@@ -7,14 +7,15 @@ Testing answers two separate questions: is the trap safe to add to a website, an
 | Area | Test | Pass |
 | --- | --- | --- |
 | Real pages | Load the site with the trap running, stopped and overloaded | Same content, no measurable delay |
-| Path clash | Run `check` on a used path, an unused path and a single-page app | Refuses only the used path, including when the routing rule is already active |
+| Path clash | Run `check` on a used path, an unused path, a single-page app and a site whose 404 page changes on every request | Refuses only the used path, including when the routing rule is already active and `check` points at the application's own address |
 | People | Open the bait path in Chrome, Firefox and Safari | Plain "nothing here" page |
 | Accessibility | Go through the site by keyboard and with a screen reader | Bait never appears |
 | Crawlers | Run a crawler that obeys `robots.txt` | No visits to the bait |
 | Load | Send 10 times the request limit for 10 minutes | Memory stays under 128 MB |
 | Disk full | Fill the log volume | Service keeps answering |
 | Restart | Restart during a game | The game continues |
-| Removal | Delete the routing rule | No trace of the trap on the site |
+| Short session | Play 1 move, then 20, and let each session expire | The report shows 1 and 20 moves |
+| Removal | Delete the routing rule and the `robots.txt` line | No trace of the trap on the site |
 
 ## Can it be attacked?
 

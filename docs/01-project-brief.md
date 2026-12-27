@@ -2,7 +2,7 @@
 
 26 December 2026 · Gagan Chandra
 
-Runaround is an open-source add-on that lures AI hacking agents on a website into a pointless game. It wastes their time and tokens, and alerts the site owner. The name comes from Isaac Asimov's 1942 story about a robot stuck running in circles.
+Runaround is an open-source add-on that lures AI hacking agents on a website into a pointless game. It wastes their time and tokens, and records the attempt for the site owner. The name comes from Isaac Asimov's 1942 story about a robot stuck running in circles.
 
 ## The problem
 
@@ -10,7 +10,7 @@ AI agents make it cheap to probe websites for weaknesses, around the clock. Site
 
 ## The idea
 
-A few bait URLs offer an emergency access key to anyone who finishes a maze. An attacking agent that takes the offer spends its budget on moves instead of the site. The key it wins is fake, and using it triggers an alert.
+A few bait URLs offer an emergency access key to anyone who finishes a maze. An attacking agent that takes the offer spends its budget on moves instead of the site. The key it wins is fake, and sending it back to the bait path is logged as strong evidence of an attack. Version 0.1 shows this in the log and in `runaround report`; it does not send messages.
 
 Tracebit showed this can work inside an AWS account. We found no published test that isolates the effect of a game on an ordinary website. Answering that is the project's main contribution.
 
@@ -21,7 +21,7 @@ Tracebit showed this can work inside an AWS account. We found no published test 
 
 ## Goals
 
-1. Add to an existing website with one routing rule and no application code changes.
+1. Add to an existing website with one routing rule, one `robots.txt` line and no application code changes.
 2. Never affect a normal visitor or slow a real page.
 3. Measure honestly whether a game wastes more agent effort than a plain decoy.
 4. Be small enough for one person to build, understand and explain.

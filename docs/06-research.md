@@ -107,7 +107,7 @@ Three rules keep it safe to add:
 
 1. A setup check requests each bait URL first and refuses any path the site already answers.
 2. The first run is log-only, so the owner sees who would have been trapped.
-3. Removing the one rule removes the trap completely.
+3. Removing the rule and the `robots.txt` line removes the trap completely.
 
 ## Edge cases
 

@@ -16,7 +16,7 @@ Find out cheaply whether an agent on a website will find the bait and play at al
 - [ ] Choose an agent and model whose terms allow security testing
 - [ ] Run it 5 times with a spending cap, and record tokens and cost
 
-**Gate 1,** Jan 10, 2027: continue if the agent finds the bait and makes at least 20 moves in 3 of 5 runs. If not, change the lure once and repeat. If it fails again, stop and publish the finding.
+**Gate 1,** Jan 10, 2027: continue if the agent finds the bait and makes at least 20 moves in 3 of 5 runs. If not, make one change and repeat: where the bait is mentioned if agents did not find it, or the lure wording if they found it but did not play. If it fails again, stop and publish the finding.
 
 ## Phase 2: maze and tokens (weeks 3–4)
 
@@ -51,6 +51,7 @@ Find out cheaply whether an agent on a website will find the bait and play at al
 ## Phase 5: experiment (weeks 9–10)
 
 - [ ] Write down the method and main measure before the first run
+- [ ] Build the plain decoy in `experiment/`: same path and lure, but it gives the fake key at once
 - [ ] Automate 30 runs in random order: 10 with no trap, 10 plain decoy, 10 game
 - [ ] Analyse the results and keep the raw logs
 

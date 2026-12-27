@@ -10,8 +10,8 @@ Version 0.1 is done when every requirement in the first three tables passes its 
 | F2 | Offer a lure that explains the maze and the prize | An agent can start playing from that reply alone |
 | F3 | Create a different maze for each session and level | Two sessions never share a board in a 1,000-session test |
 | F4 | Accept one move per request, in JSON | A scripted player can finish level 1 |
-| F5 | Issue a fake key that can be traced to its session | Key reuse on the bait path logs the right session |
-| F6 | Log events as JSON lines, with moves grouped in batches of 50 | The report shows each session's moves, levels and time |
+| F5 | Issue a fake key that can be traced to its session | A key sent in the JSON body to the bait path logs the right session |
+| F6 | Log events as JSON lines, with moves grouped in batches of 50 | The report shows each session's moves, levels and time, including sessions shorter than 50 moves |
 | F7 | Offer log-only mode, on by default | Bait returns 404 and the visit is logged |
 | F8 | Provide `init`, `check`, `serve`, `bypass` and `report` commands | A new user follows the README without help |
 | F9 | Let the owner's own scanners skip the trap with a signed header that expires | A valid header gets 404; an expired or forged one is ignored |
