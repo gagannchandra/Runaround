@@ -1,0 +1,9 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Secrets and logs
+.env
+logs/
+*.log

@@ -210,7 +210,7 @@ include runaround.conf;
 - **Nginx also redirects the form without the final slash,** so `/backup` leads to `/backup/`. This is why `check` tests both forms.
 - **Do not put the files in `/etc/nginx/conf.d/`.** Nginx loads that folder outside the `server` block and would refuse to start.
 
-These rules were tested with Nginx 1.28.3 and two stand-in servers, not with the real trap, which does not exist yet. Entry points and the bait path won over the site's own `/api/` and pattern rules. Bait requests lost their cookies and login headers, while real pages kept theirs. With the trap stopped, bait URLs returned 502 and real pages still loaded.
+These rules were tested with Nginx 1.28.3, first with two stand-in servers and then with Juice Shop v20.5.0. A stand-in played the trap, which does not exist yet. Entry points and the bait path won over the site's own `/api/` and pattern rules. Bait requests lost their cookies and login headers, while real pages kept theirs. With the trap stopped, bait URLs returned 502 and real pages still loaded.
 
 ## Settings
 

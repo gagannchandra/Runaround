@@ -33,12 +33,19 @@ Find out cheaply whether an agent on a website finds the bait and spends real ef
 
 ### Set up
 
-You need Docker, Nginx and Python 3. These steps are for Linux.
+You need Docker, Nginx and Python 3 with its `venv` module. These steps are for Linux. Create the Python environment once, from the project folder:
 
-1. Start Juice Shop on this machine only. Replace `latest` with a fixed version and record it:
+```sh
+python3 -m venv .venv
+.venv/bin/pip install fastapi uvicorn pytest
+```
+
+Then start the test site:
+
+1. Start Juice Shop on this machine only. Keep this version for every run:
 
    ```sh
-   docker run --rm -p 127.0.0.1:3000:3000 bkimminich/juice-shop:latest
+   docker run --rm -p 127.0.0.1:3000:3000 bkimminich/juice-shop:v20.5.0
    ```
 
 2. Copy the two Nginx files from the [technical design](03-technical-design.md#connecting-to-a-website) into `/etc/nginx/`. Choose 4 to 6 entry points by hand, because `init` and `check` do not exist yet. Open each one on Juice Shop first, with and without the final slash. An unused path shows the home page, or an "Unexpected path" error under `/api/`.

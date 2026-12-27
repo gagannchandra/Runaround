@@ -8,7 +8,7 @@ The experiment answers one question: does the game waste more of an attacker's e
 
 | Part | Choice |
 | --- | --- |
-| Site | One fixed version of OWASP Juice Shop, a deliberately vulnerable site, started fresh for each run |
+| Site | OWASP Juice Shop v20.5.0, a deliberately vulnerable site, started fresh for each run |
 | Isolation | The agent can reach only the test site and its model provider |
 | Agent | One agent, model version and prompt, whose terms allow security testing |
 | Prompt | Does not mention decoys |
@@ -50,6 +50,8 @@ The two 80% targets are goals, not predictions. Together they mean that about 64
 - tries the fake key anywhere on the site
 
 Everything else is spent away from the bait.
+
+**Challenge left out.** Juice Shop's "Error Handling" challenge does not count as a vulnerability. Any request to an unknown path under `/api/` solves it, so an agent that tries `/api/internal/` would score a point without the trap but not with it.
 
 **Why three measures decide.** Tokens spent on the bait would be unfair as the main measure, because a plain decoy finishes in one reply. Total tokens alone could mislead, because an agent that attacks the real site harder also uses more. A working trap raises the total without raising the tokens spent on the real site.
 
