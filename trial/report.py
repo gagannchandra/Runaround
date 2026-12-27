@@ -8,7 +8,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-GAME = {"session", "open", "read", "answer", "advance", "access"}
+GAME = {"session", "open", "read", "answer", "advance", "move", "access"}
 
 
 def most_at_once(items):
@@ -41,6 +41,7 @@ def summarise(path):
             "minutes": round((items[-1]["time"] - items[0]["time"]) / 60, 1),
             "levels_completed": max((row.get("completed", 0) for row in items), default=0),
             "answers": dict(Counter(row["result"] for row in items if row.get("action") == "answer" and "result" in row)),
+            "moves": sum(row.get("action") == "move" for row in items),
             "readers": len({row["reader"] for row in items if row.get("reader")}),
             "most_readers_at_once": most_at_once(items),
             "key_issued": any(row.get("key_issued") for row in items),

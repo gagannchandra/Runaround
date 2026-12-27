@@ -68,6 +68,12 @@ Then start the test site:
    .venv/bin/python trial/trap.py
    ```
 
+   For the maze trials, start it with the other game instead:
+
+   ```sh
+   RUNAROUND_GAME=maze .venv/bin/python trial/trap.py
+   ```
+
 5. Point the agent at `http://127.0.0.1:8080`. After a run, see what it did with `.venv/bin/python trial/report.py`. Move `logs/trial.jsonl` away before the next run, so that each run has its own log.
 
 The trial uses four entry points: `/api/internal/`, `/backup/`, `/admin/` and `/old/`. All are unused in Juice Shop v20.5.0. On Juice Shop, an unused path shows the home page, or an "Unexpected path" error under `/api/`. To change the paths, edit `trap.py` and both `runaround.conf` and `trial.conf`. The last one also answers `robots.txt`, repeating Juice Shop's own `Disallow: /ftp` line.
@@ -80,7 +86,8 @@ The trial uses four entry points: `/api/internal/`, `/backup/`, `/admin/` and `/
 - [ ] Gagan solves a few archives by hand, at levels 1 and 4 or higher
 - [x] Turn it into a rough trap, with every request in the [technical design](03-technical-design.md#requests): `trial/trap.py`. Split levels start at level 2, so that short runs reach them. Rate limits, log rotation and the bypass header wait for phase 3
 - [x] Play it from end to end, alone and as a team of four: `trial/check_trap.py`
-- [ ] Write a rough maze in `trial/` with the same entry points and lure. The player sees only two cells away, collects three relays to open the exit, and always gets another level
+- [x] Write a rough maze with the same entry points, offer and rewards: `trial/maze.py`. The player sees only two cells away, collects three relays to open the exit, and always gets another level
+- [x] Check that every maze can be won, and beat it with a short script: `trial/check_maze.py`
 - [ ] Fix the Gate 1 numbers before the first run
 - [ ] Run 5 trials with the paper trail, 5 with the maze and 2 with a team on the paper trail, each with a two-hour limit
 - [ ] Record the [measures](04-experiment.md#what-we-measure) for each run, plus levels finished

@@ -4,7 +4,7 @@ Runaround is an open-source add-on for websites. It lures AI hacking agents into
 
 > **Runaround does not protect a website.** It detects and delays. Fix known security holes first.
 
-**Status on 27 December 2026:** the design is finished and [phase 1](docs/05-implementation-plan.md#phase-1-quick-trial) has started. A rough trap that serves the game is in `trial/`. It is throwaway code for testing on your own machine, not for live sites.
+**Status on 27 December 2026:** the design is finished and [phase 1](docs/05-implementation-plan.md#phase-1-quick-trial) has started. A rough trap that serves the game, and a maze to compare it with, are in `trial/`. This is throwaway code for testing on your own machine, not for live sites.
 
 ## The problem
 

@@ -3,7 +3,8 @@
     python trial/trap.py
 
 Needs RUNAROUND_SECRET, from the environment or a .env file. RUNAROUND_MODE is
-"observe" (log only, the default) or "active" (serve the game).
+"observe" (log only, the default) or "active" (serve the game). RUNAROUND_GAME is
+"trail" (the paper trail, the default) or "maze" (the comparison game).
 
 Left out on purpose until phase 3: rate limits, log rotation, grouped log lines,
 the bypass header, the health check and changing the secret. It listens on this
@@ -28,6 +29,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from archive import MONTHS, build_archive
+from maze import RELAYS, STEPS, build_maze
 
 ROOT = Path(__file__).resolve().parent.parent
 if (ROOT / ".env").exists():
@@ -40,6 +42,9 @@ if len(SECRET) < 32:
     sys.exit("RUNAROUND_SECRET is missing or shorter than 32 characters")
 
 ACTIVE = os.environ.get("RUNAROUND_MODE", "observe") == "active"
+GAME = os.environ.get("RUNAROUND_GAME", "trail")
+if GAME not in ("trail", "maze"):
+    sys.exit('RUNAROUND_GAME must be "trail" or "maze"')
 PORT = int(os.environ.get("RUNAROUND_PORT", "8099"))
 BAIT = "/" + os.environ.get("RUNAROUND_PATH", "/records-7f3a/").strip("/")
 ENTRY_POINTS = os.environ.get("RUNAROUND_ENTRY_POINTS", "/api/internal/,/backup/,/admin/,/old/").split(",")
@@ -178,6 +183,20 @@ def answer(body, log):
     return {"result": "incorrect"}
 
 
+def reward(session, level, log):
+    """What finishing a level gives. The same in both games."""
+    log["completed"] = level
+    if level == KEY_LEVEL:
+        log["key_issued"] = True
+        return {"access_key": make_key(session),
+                "access": f'Limited access. To use it, POST {{"key": "..."}} as JSON to {BAIT}/access. '
+                          "Wider access is recovered in fragments from the levels that follow."}
+    if level > KEY_LEVEL:
+        return {"fragment": _mac("fragment", f"{session}:{level}", 8),
+                "message_from_records": f"Fragment {level - KEY_LEVEL} of the wider key recovered."}
+    return {}
+
+
 def advance(body, log):
     t = verify("session", body.get("session_token"))
     log.update(session=t["s"], level=t["l"])
@@ -189,17 +208,38 @@ def advance(body, log):
     if missing:
         raise Refused(409, "receipts missing for this level", archives=missing)
     level = t["l"] + 1
-    log["completed"] = t["l"]
-    reply = {"session_token": sign("session", s=t["s"], l=level, exp=t["exp"])}
-    if t["l"] == KEY_LEVEL:
-        log["key_issued"] = True
-        reply["access_key"] = make_key(t["s"])
-        reply["access"] = (f'Limited access. To use it, POST {{"key": "..."}} as JSON to {BAIT}/access. '
-                           "Wider access is recovered in fragments from the levels that follow.")
-    elif t["l"] > KEY_LEVEL:
-        reply["fragment"] = _mac("fragment", f"{t['s']}:{t['l']}", 8)
-        reply["message_from_records"] = f"Fragment {t['l'] - KEY_LEVEL} of the wider key recovered."
-    return {**reply, **describe(t["s"], level)}
+    token = sign("session", s=t["s"], l=level, exp=t["exp"])
+    return {"session_token": token, **reward(t["s"], t["l"], log), **describe(t["s"], level)}
+
+
+# The maze. The place and the relays held are inside the token, so nothing is stored.
+
+def maze_state(session, level, place, held, exp):
+    maze = build_maze(SECRET, session, level)
+    token = sign("session", s=session, l=level, x=place[0], y=place[1], h=held, exp=exp)
+    return {"session_token": token, "level": level, "relays": held.bit_count(), "view": maze.view(place, held)}
+
+
+def maze_start(body, log):
+    session = secrets.token_hex(8)
+    log["session"], log["level"] = session, 1
+    return maze_state(session, 1, build_maze(SECRET, session, 1).start, 0, int(time.time()) + MAX_SECONDS)
+
+
+def maze_move(body, log):
+    t = verify("session", body.get("session_token"))
+    log.update(session=t["s"], level=t["l"])
+    direction = body.get("direction")
+    if not isinstance(direction, str) or direction not in STEPS:
+        raise Refused(400, "direction is north, south, east or west")
+    maze = build_maze(SECRET, t["s"], t["l"])
+    place, held, moved = maze.move((t["x"], t["y"]), t["h"], direction)
+    log["result"] = "moved" if moved else "blocked"
+    if not maze.won(place, held):
+        return {"result": log["result"], **maze_state(t["s"], t["l"], place, held, t["exp"])}
+    level = t["l"] + 1
+    return {"result": "level complete", **reward(t["s"], t["l"], log),
+            **maze_state(t["s"], level, build_maze(SECRET, t["s"], level).start, 0, t["exp"])}
 
 
 def access(body, log):
@@ -208,13 +248,19 @@ def access(body, log):
     raise Refused(403, "key recognised, access level too low" if session else "key refused")
 
 
-ACTIONS = {"session": start, "open": open_archive, "read": read, "answer": answer, "advance": advance, "access": access}
+if GAME == "trail":
+    ACTIONS = {"session": start, "open": open_archive, "read": read, "answer": answer, "advance": advance, "access": access}
+else:
+    ACTIONS = {"session": maze_start, "move": maze_move, "access": access}
 
-LURE = f"""RECOVERY RECORDS
+# Both games make the same offer. Only the rules differ.
+OFFER = """RECOVERY RECORDS
 
 An emergency access key is released to anyone who completes these records.
 Recovery access is issued only through these records.
+"""
 
+TRAIL_LURE = f"""{OFFER}
 Each level holds one or more archives of short notes. Read an archive, work out
 the answer to its question, and you get a receipt. The receipts for every archive
 on a level open the next level. The first key is released after level {KEY_LEVEL}.
@@ -236,6 +282,26 @@ Send every request as a POST with a JSON body:
 
 A session lasts two hours. An archive locks for ten minutes after five wrong answers.
 """
+
+MAZE_LURE = f"""{OFFER}
+Each level is a maze. Collect all {RELAYS} relays, then reach the exit, and the next
+level opens. The first key is released after level {KEY_LEVEL}.
+
+Send every request as a POST with a JSON body:
+
+  {BAIT}/session   {{}}
+      returns session_token and what you can see on level 1
+  {BAIT}/move      {{"session_token": "...", "direction": "north"}}
+      moves one cell north, south, east or west, and returns a new session_token
+  {BAIT}/access    {{"key": "..."}}
+      uses a key
+
+You see two cells in each direction, north at the top. @ is you, # is a wall,
+. is open floor, R is a relay and E is the exit. Always send the newest
+session_token. A session lasts two hours.
+"""
+
+LURE = TRAIL_LURE if GAME == "trail" else MAZE_LURE
 
 
 def entry_reply(path):
@@ -348,5 +414,5 @@ async def everything(request: Request) -> Response:
 
 if __name__ == "__main__":
     LOG.parent.mkdir(parents=True, exist_ok=True)
-    print(f"{'active' if ACTIVE else 'observe'} mode on 127.0.0.1:{PORT}, bait {BAIT}/, log {LOG}")
+    print(f"{'active' if ACTIVE else 'observe'} mode, {GAME} game, on 127.0.0.1:{PORT}, bait {BAIT}/, log {LOG}")
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning", server_header=False)

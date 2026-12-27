@@ -298,7 +298,7 @@ LICENSE
 
 | Option | Why not |
 | --- | --- |
-| A maze as the main game | One script can play it for almost no tokens. Phase 1 still compares a rough maze, to test this belief |
+| A maze as the main game | One script can play it for almost no tokens. A short script with no AI won six levels of the rough maze in `trial/`. Phase 1 still compares the two games, to see what real agents do |
 | A maze with reading locks | The walking is still scripted, and it is the most to build |
 | Waiting times between levels | They free the agent to attack the real site |
 | A level that cannot be won | An agent can find out and leave |
