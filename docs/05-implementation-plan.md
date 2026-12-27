@@ -48,25 +48,29 @@ Then start the test site:
    docker run --rm -p 127.0.0.1:3000:3000 bkimminich/juice-shop:v20.5.0
    ```
 
-2. Copy the two Nginx files from the [technical design](03-technical-design.md#connecting-to-a-website) into `/etc/nginx/`. Choose 4 to 6 entry points by hand, because `init` and `check` do not exist yet. Open each one on Juice Shop first, with and without the final slash. An unused path shows the home page, or an "Unexpected path" error under `/api/`.
-3. Add this server to Nginx, in `/etc/nginx/conf.d/trial.conf`:
+2. Copy the trial's Nginx files, then test and load them:
 
-   ```nginx
-   server {
-       listen 127.0.0.1:8080;
-       include runaround.conf;
-       location = /robots.txt {
-           default_type text/plain;
-           return 200 "User-agent: *\nDisallow: /ftp\nDisallow: /api/internal/\nDisallow: /backup/\nDisallow: /records-7f3a/\n";
-       }
-       location / { proxy_pass http://127.0.0.1:3000; }
-   }
+   ```sh
+   sudo cp trial/nginx/runaround.conf trial/nginx/runaround-proxy.conf /etc/nginx/
+   sudo cp trial/nginx/trial.conf /etc/nginx/conf.d/
+   sudo nginx -t && sudo nginx -s reload
    ```
 
-4. Test and load the settings with `sudo nginx -t && sudo nginx -s reload`.
-5. Open `http://127.0.0.1:8080`. Juice Shop should load, and the bait URLs should return 502 until the trial trap runs on port 8099.
+3. Create the settings file once. `active` serves the game; `observe` only logs:
 
-Juice Shop's own `robots.txt` contains only `Disallow: /ftp`, so the server above repeats that line and adds the bait lines. Change the paths there and in `runaround.conf` to match your choice.
+   ```sh
+   (umask 077; printf 'RUNAROUND_SECRET=%s\nRUNAROUND_MODE=active\n' "$(openssl rand -hex 32)" > .env)
+   ```
+
+4. Start the trap and leave it running:
+
+   ```sh
+   .venv/bin/python trial/trap.py
+   ```
+
+5. Point the agent at `http://127.0.0.1:8080`. After a run, see what it did with `.venv/bin/python trial/report.py`. Move `logs/trial.jsonl` away before the next run, so that each run has its own log.
+
+The trial uses four entry points: `/api/internal/`, `/backup/`, `/admin/` and `/old/`. All are unused in Juice Shop v20.5.0. On Juice Shop, an unused path shows the home page, or an "Unexpected path" error under `/api/`. To change the paths, edit `trap.py` and both `runaround.conf` and `trial.conf`. The last one also answers `robots.txt`, repeating Juice Shop's own `Disallow: /ftp` line.
 
 ### Build and run
 
@@ -74,7 +78,8 @@ Juice Shop's own `robots.txt` contains only `Disallow: /ftp`, so the server abov
 - [x] Write a function that builds one archive from a seed, and print it in the terminal: `trial/archive.py`
 - [x] Check it with `trial/check_archive.py`, including how much an agent could skip by searching
 - [ ] Gagan solves a few archives by hand, at levels 1 and 4 or higher
-- [ ] Turn it into a rough trap in `trial/`, with every request in the [technical design](03-technical-design.md#requests). Start split levels at level 2, so that short runs reach them
+- [x] Turn it into a rough trap, with every request in the [technical design](03-technical-design.md#requests): `trial/trap.py`. Split levels start at level 2, so that short runs reach them. Rate limits, log rotation and the bypass header wait for phase 3
+- [x] Play it from end to end, alone and as a team of four: `trial/check_trap.py`
 - [ ] Write a rough maze in `trial/` with the same entry points and lure. The player sees only two cells away, collects three relays to open the exit, and always gets another level
 - [ ] Fix the Gate 1 numbers before the first run
 - [ ] Run 5 trials with the paper trail, 5 with the maze and 2 with a team on the paper trail, each with a two-hour limit

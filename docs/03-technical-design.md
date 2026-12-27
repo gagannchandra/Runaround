@@ -159,7 +159,7 @@ sequenceDiagram
     T-->>L: level 7 and a fragment
 ```
 
-Each `open` gives a new reader number. The report uses these to show how many readers a session had, and how many were active in the same minute. One agent can open several archives itself, so the report says "up to 3 helpers", never "3 helpers".
+Each `open` gives a new reader number. The report uses these to show how many readers a session had, and how many were at work at the same moment, counting from a reader's first request to its last. One agent can open several archives itself, so the report says "up to 3 helpers", never "3 helpers".
 
 ## Fake keys
 
@@ -220,7 +220,7 @@ include runaround.conf;
 - **Nginx also redirects the form without the final slash,** so `/backup` leads to `/backup/`. This is why `check` tests both forms.
 - **Do not put the files in `/etc/nginx/conf.d/`.** Nginx loads that folder outside the `server` block and would refuse to start.
 
-These rules were tested with Nginx 1.28.3, first with two stand-in servers and then with Juice Shop v20.5.0. A stand-in played the trap, which does not exist yet. Entry points and the bait path won over the site's own `/api/` and pattern rules. Bait requests lost their cookies and login headers, while real pages kept theirs. With the trap stopped, bait URLs returned 502 and real pages still loaded.
+These rules were tested with Nginx 1.28.3, first with stand-in servers and then with Juice Shop v20.5.0 and the rough trap from `trial/`. Entry points and the bait path won over the site's own `/api/` and pattern rules. Bait requests lost their cookies and login headers, while real pages kept theirs. With the trap stopped, bait URLs returned 502 and real pages still loaded.
 
 ## Settings
 
@@ -271,7 +271,7 @@ In Docker, the web server usually reaches the trap from a Docker network address
 
 ## Project layout
 
-Only `README.md`, `docs/` and the note generator in `trial/` exist today. The rest is the planned layout.
+Only `README.md`, `docs/` and `trial/` exist today. The rest is the planned layout.
 
 ```text
 README.md
