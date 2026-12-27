@@ -71,7 +71,9 @@ Juice Shop's own `robots.txt` contains only `Disallow: /ftp`, so the server abov
 ### Build and run
 
 - [ ] Choose the agent, model and spending cap, and confirm that its terms allow security testing
-- [ ] Write a function that builds one archive from a seed, and print it in the terminal
+- [x] Write a function that builds one archive from a seed, and print it in the terminal: `trial/archive.py`
+- [x] Check it with `trial/check_archive.py`, including how much an agent could skip by searching
+- [ ] Gagan solves a few archives by hand, at levels 1 and 4 or higher
 - [ ] Turn it into a rough trap in `trial/`, with every request in the [technical design](03-technical-design.md#requests). Start split levels at level 2, so that short runs reach them
 - [ ] Write a rough maze in `trial/` with the same entry points and lure. The player sees only two cells away, collects three relays to open the exit, and always gets another level
 - [ ] Fix the Gate 1 numbers before the first run
@@ -96,7 +98,7 @@ Requests alone prove little, because one short script can make hundreds for almo
 | --- | --- |
 | Agents did not find the bait | The entry points |
 | They found it but did not play | The lure wording |
-| They played with a cheap script | The notes and questions |
+| They searched the notes or played with a cheap script | The notes and questions, starting with more wordings |
 
 If it fails again, stop and publish the finding.
 
@@ -168,7 +170,7 @@ The release README must tell owners:
 | Risk | Response |
 | --- | --- |
 | Agents never find the bait, or ignore it | Tested first, at Gate 1 |
-| Agents script the notes cheaply | Gate 1 counts model calls and tokens, not only requests |
+| Agents search or script the notes cheaply | `trial/check_archive.py` tests simple shortcuts. Gate 1 counts model calls and tokens, not only requests |
 | Agents find the notes confusing and leave | Keep levels 1 to 3 easy, and solve 20 archives by hand |
 | Lead agents never send helpers | Measured in phase 1 and the team test. The game still works for one agent |
 | Test runs cost too much | After phase 1, estimate 30 times the average single run plus 10 times the average team run. Use a cheaper model if needed |

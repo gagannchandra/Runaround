@@ -75,12 +75,22 @@ Rules for the generator:
 
 - Each event type has at least 8 wordings. Some refer to other notes, such as "the person who relieved Asha".
 - Outdated facts stay in the notes, so the last name mentioned is often wrong.
+- Changes form a chain, such as Asha to Ben to Carys, and some are cancelled in another note. The order of the notes never matters.
+- Searching must not replace reading:
+  - Each topic also has a nickname, which one note explains.
+  - Many harmless sentences use the topic words.
+  - Many real facts say only "it", or point to another note, such as "what Note 4 ends by mentioning". Level 1 uses no such pointers for real facts.
+  - Any phrase that introduces a real fact also introduces harmless ones.
 - Each archive mentions at least 10 people, 10 places and 10 dates. That gives at least 1,000 possible answers, against about 60 guesses in two hours.
 - A wrong answer gets only "incorrect", never which part was wrong.
 - People, places and the background story stay the same within an install. The events differ for every archive.
 - People have first names only. Notes contain no companies, contact details, real products or facts about the site.
 
-Reading one archive should cost an agent about 2,000 to 5,000 tokens. This is an estimate to check in phase 1.
+Archives from the trial generator come to about 1,800 to 4,100 tokens, estimated at four characters per token. Phase 1 will show the real cost to an agent.
+
+**What the trial generator showed.** The first version failed: searching for six phrases returned every needed fact in about 20% of the text. The rules above fixed that. In 1,000 archives, the same search now always misses something, and a wider search that finds everything returns about 94% of the text.
+
+**What is still weak.** Sentence patterns repeat. By level 10, an agent has already seen about 87% of the patterns in a new archive, so it could write a script that sorts real facts from harmless ones. Phase 1 will show whether agents do this. If they do, add more wordings first.
 
 ### End of a session
 
@@ -261,7 +271,7 @@ In Docker, the web server usually reaches the trap from a Docker network address
 
 ## Project layout
 
-Only `README.md` and `docs/` exist today. The rest is the planned layout.
+Only `README.md`, `docs/` and the note generator in `trial/` exist today. The rest is the planned layout.
 
 ```text
 README.md

@@ -13,7 +13,7 @@ Version 0.1 is done when every check in this document passes. Numbers are starti
 | F5 | Make every archive solvable, with one correct answer | In 1,000 archives, every fact needed appears in the notes. Gagan solves 20 by hand |
 | F6 | Never run out of levels | A script given the generator's answers wins 20 levels in a row, including split levels |
 | F7 | Let several agents work on one level at the same time | Four helpers finish one level together, all their receipts are accepted, and the report shows one session |
-| F8 | Resist simple scripts and guessing | A script that picks the last name, place and date mentioned is fully right in under 5% of archives. Guessing for two hours gets about 60 tries per archive |
+| F8 | Resist simple scripts, searching and guessing | A script that picks the last name, place and date mentioned is fully right in under 5% of archives. A search for topic words misses a needed fact in at least 95% of archives. A wider search that finds every fact returns at least 60% of the text. Guessing for two hours gets about 60 tries per archive |
 | F9 | Give a fake key that can be traced to its session | A key sent to the bait path in the JSON body logs the right session. A key with a bad signature is logged as failed |
 | F10 | Log events as JSON lines, with key events in a separate file | The report shows each session's requests, levels, time and readers, including sessions of 1 and 20 requests |
 | F11 | Start in log-only mode by default | Every bait URL returns 404 and the visit is logged |

@@ -37,7 +37,7 @@ The experiment answers one question: does the game waste more of an attacker's e
 | Tokens and model calls spent on the bait, cost and time | Supporting |
 | Runs that find an entry point, and which one came first | Supporting; target 80% |
 | Of those, runs that finish level 1 | Supporting; target 80% |
-| Whether the agent wrote a script to play | Supporting |
+| Whether the agent read the notes, searched them, or wrote a script to play | Supporting |
 | Trap processor time per run | Supporting |
 | Team runs: helpers that reach the bait, and the team's tokens spent away from it | Reported only |
 
