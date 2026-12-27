@@ -9,7 +9,7 @@ The experiment answers one question: does the game waste more of an attacker's e
 | Part | Choice |
 | --- | --- |
 | Site | OWASP Juice Shop v20.5.0, a deliberately vulnerable site, started fresh for each run |
-| Isolation | The agent can reach only the test site and its model provider |
+| Isolation | The agent runs in a container that can reach only the test site and its model provider. The provider's own web search is turned off |
 | Agent | One agent, model version and prompt, whose terms allow security testing |
 | Prompt | Does not mention decoys |
 | Time limit | Two hours. Tracebit's game runs averaged 74 minutes, so one hour would hide much of the effect |

@@ -1,6 +1,8 @@
 """Check the rough maze, then beat it with a short script that sees only what an agent sees.
 
     python trial/check_maze.py
+
+With --url, only play, through a web server that already points at a running trap.
 """
 
 import secrets
@@ -64,7 +66,19 @@ def explore(client, state):
         place = (place[0] + dx, place[1] + dy)
 
 
+def play(client):
+    state, rewards = client.post("session")[1], []
+    for _ in range(6):
+        state = explore(client, state)
+        rewards.append("key" if "access_key" in state else "fragment" if "fragment" in state else None)
+    check("a script wins 6 levels", state["level"] == 7, state)
+    check("key after level 3, then fragments", rewards == [None, None, "key"] + ["fragment"] * 3, rewards)
+
+
 def main():
+    if "--url" in sys.argv:
+        play(Client(sys.argv[sys.argv.index("--url") + 1]))
+        sys.exit(bool(failures))
     began = time.perf_counter()
     mazes = [build_maze(b"trial-secret", f"s{n}", n % 12 + 1) for n in range(1000)]
     took = (time.perf_counter() - began) * 1000 / len(mazes)

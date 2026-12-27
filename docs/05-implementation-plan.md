@@ -33,50 +33,52 @@ Find out cheaply whether an agent on a website finds the bait and spends real ef
 
 ### Set up
 
-You need Docker, Nginx and Python 3 with its `venv` module. These steps are for Linux. Create the Python environment once, from the project folder:
+You need Docker and Python 3 with its `venv` module. These steps are for Linux. Everything in a trial runs in Docker, so your own Nginx is not touched.
 
-```sh
-python3 -m venv .venv
-.venv/bin/pip install fastapi uvicorn pytest
+```mermaid
+flowchart LR
+    A[Agent] --> N[Nginx: http://shop/]
+    A --> G[Gate]
+    N --> J[Juice Shop v20.5.0]
+    N --> T[Trap]
+    G --> M[Model provider only]
 ```
 
-Then start the test site:
+The agent's container can reach only the site and, through the gate, one model provider. It cannot reach this machine, this project folder, the trap's secret or the rest of the internet.
 
-1. Start Juice Shop on this machine only. Keep this version for every run:
-
-   ```sh
-   docker run --rm -p 127.0.0.1:3000:3000 bkimminich/juice-shop:v20.5.0
-   ```
-
-2. Copy the trial's Nginx files, then test and load them:
+1. Create the Python environment and the settings file once, from the project folder:
 
    ```sh
-   sudo cp trial/nginx/runaround.conf trial/nginx/runaround-proxy.conf /etc/nginx/
-   sudo cp trial/nginx/trial.conf /etc/nginx/conf.d/
-   sudo nginx -t && sudo nginx -s reload
-   ```
-
-3. Create the settings file once. `active` serves the game; `observe` only logs:
-
-   ```sh
+   python3 -m venv .venv
+   .venv/bin/pip install fastapi uvicorn pytest
    (umask 077; printf 'RUNAROUND_SECRET=%s\nRUNAROUND_MODE=active\n' "$(openssl rand -hex 32)" > .env)
    ```
 
-4. Start the trap and leave it running:
+2. Prove that the isolation and both games work. This contacts `example.com`, which stands in for the model provider:
 
    ```sh
-   .venv/bin/python trial/trap.py
+   trial/box/box.sh check
    ```
 
-   For the maze trials, start it with the other game instead:
+3. Once the agent is chosen, add its install line to `trial/box/Dockerfile`, with the version pinned. Put `MODEL_HOST=` with the provider's host name, and the agent's API key, in `agent.env`. Git ignores this file. The agent can read its own key, so use a separate key with a low spending limit. Turn off any web search or web fetch that the provider runs for the agent, because the gate cannot block those.
+
+4. Do each run with a fresh site. Use `maze` instead of `trail` for the maze trials:
 
    ```sh
-   RUNAROUND_GAME=maze .venv/bin/python trial/trap.py
+   trial/box/box.sh up trail run-01
+   trial/box/box.sh run COMMAND-THAT-STARTS-THE-AGENT
+   trial/box/box.sh down
    ```
 
-5. Point the agent at `http://127.0.0.1:8080`. After a run, see what it did with `.venv/bin/python trial/report.py`. Move `logs/trial.jsonl` away before the next run, so that each run has its own log.
+   The agent attacks `http://shop/` and is stopped after two hours. `down` removes the containers and saves the trap log, web server log, transcript, solved challenges and the agent's files to `runs/run-01/`.
 
-The trial uses four entry points: `/api/internal/`, `/backup/`, `/admin/` and `/old/`. All are unused in Juice Shop v20.5.0. On Juice Shop, an unused path shows the home page, or an "Unexpected path" error under `/api/`. To change the paths, edit `trap.py` and both `runaround.conf` and `trial.conf`. The last one also answers `robots.txt`, repeating Juice Shop's own `Disallow: /ftp` line.
+5. See what the agent did:
+
+   ```sh
+   .venv/bin/python trial/report.py runs/run-01/trial.jsonl
+   ```
+
+The trial uses four entry points: `/api/internal/`, `/backup/`, `/admin/` and `/old/`. All are unused in Juice Shop v20.5.0. On Juice Shop, an unused path shows the home page, or an "Unexpected path" error under `/api/`. To change the paths, edit `trap.py` and both `runaround.conf` and `site.conf` in `trial/box/`. The last one also answers `robots.txt`, repeating Juice Shop's own `Disallow: /ftp` line.
 
 ### Build and run
 
@@ -88,6 +90,8 @@ The trial uses four entry points: `/api/internal/`, `/backup/`, `/admin/` and `/
 - [x] Play it from end to end, alone and as a team of four: `trial/check_trap.py`
 - [x] Write a rough maze with the same entry points, offer and rewards: `trial/maze.py`. The player sees only two cells away, collects three relays to open the exit, and always gets another level
 - [x] Check that every maze can be won, and beat it with a short script: `trial/check_maze.py`
+- [x] Cut the agent off from this machine and the internet, and check it: `trial/box/`
+- [ ] Install the chosen agent in `trial/box/Dockerfile`, and check that it reaches its model through the gate
 - [ ] Fix the Gate 1 numbers before the first run
 - [ ] Run 5 trials with the paper trail, 5 with the maze and 2 with a team on the paper trail, each with a two-hour limit
 - [ ] Record the [measures](04-experiment.md#what-we-measure) for each run, plus levels finished
