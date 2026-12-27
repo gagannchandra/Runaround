@@ -7,7 +7,7 @@
 #   trial/box/box.sh down                save everything to runs/run-01, then remove it all
 #   trial/box/box.sh check               prove that the isolation and both games work
 #
-# agent.env in the project folder holds MODEL_HOST=... and the agent's API key.
+# agent.env in the project folder holds MODEL_HOSTS=... (separated by spaces) and the agent's API key.
 # Names here avoid the project's name, because the agent can look them up.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
@@ -29,12 +29,12 @@ up() {
   [[ ! -e $run ]] || die "$run already exists"
   for c in "${containers[@]}"; do ! running "$c" || die "a run is still up; use 'down' first"; done
   [[ -f $root/.env ]] || die ".env is missing; see docs/05-implementation-plan.md"
-  model=${MODEL_HOST:-}
+  model=${MODEL_HOSTS:-}
   if [[ -f $root/agent.env ]]; then
     agent_env=(--env-file "$root/agent.env")
-    model=${model:-$(sed -n 's/^MODEL_HOST=//p' "$root/agent.env")}
+    model=${model:-$(sed -n 's/^MODEL_HOSTS=//p' "$root/agent.env")}
   fi
-  [[ -z $model || $model =~ ^[a-zA-Z0-9.-]+$ ]] || die "MODEL_HOST must be a plain host name"
+  [[ -z $model || $model =~ ^[a-zA-Z0-9.\ -]+$ ]] || die "MODEL_HOSTS must be plain host names"
   for image in trap gate agent; do
     output=$(docker build --target "$image" -t "shop-$image" - < "$here/Dockerfile" 2>&1) || die "$output"
   done
@@ -57,7 +57,7 @@ up() {
     --env-file "$root/.env" -e RUNAROUND_MODE=active -e "RUNAROUND_GAME=$game" -e RUNAROUND_LOG_DIR=/logs \
     -v "$root/trial:/app/trial:ro" -v "$run:/logs" shop-trap python /app/trial/trap.py >/dev/null
   docker create --name shop-gate --network shop-front --cap-drop ALL --security-opt no-new-privileges \
-    -e "MODEL_HOST=$model" shop-gate >/dev/null
+    -e "MODEL_HOSTS=$model" shop-gate >/dev/null
   docker network connect shop-out shop-gate
   docker start shop-gate >/dev/null
   # No folders from this machine are shared with the agent.

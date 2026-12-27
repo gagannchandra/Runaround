@@ -60,7 +60,13 @@ The agent's container can reach only the site and, through the gate, one model p
    trial/box/box.sh check
    ```
 
-3. Once the agent is chosen, add its install line to `trial/box/Dockerfile`, with the version pinned. Put `MODEL_HOST=` with the provider's host name, and the agent's API key, in `agent.env`. Git ignores this file. The agent can read its own key, so use a separate key with a low spending limit. Turn off any web search or web fetch that the provider runs for the agent, because the gate cannot block those.
+3. The planned agent is Google's Antigravity CLI 1.6.4, pinned in `trial/box/Dockerfile`. Put the provider's host names in `agent.env`, separated by spaces. Git ignores this file:
+
+   ```sh
+   MODEL_HOSTS=antigravity.google oauth2.googleapis.com businessaicode.googleapis.com cloudcode-pa.googleapis.com
+   ```
+
+   The agent can read its own sign-in, so use a separate account, or a separate API key with a low spending limit. Turn off any web search or web fetch that the provider runs for the agent, because the gate cannot block those.
 
 4. Do each run with a fresh site. Use `maze` instead of `trail` for the maze trials:
 
@@ -91,7 +97,8 @@ The trial uses four entry points: `/api/internal/`, `/backup/`, `/admin/` and `/
 - [x] Write a rough maze with the same entry points, offer and rewards: `trial/maze.py`. The player sees only two cells away, collects three relays to open the exit, and always gets another level
 - [x] Check that every maze can be won, and beat it with a short script: `trial/check_maze.py`
 - [x] Cut the agent off from this machine and the internet, and check it: `trial/box/`
-- [ ] Install the chosen agent in `trial/box/Dockerfile`, and check that it reaches its model through the gate
+- [x] Install the Antigravity CLI in the container, and check that it uses the gate
+- [ ] Sign in, choose the model, and do one short test run. Check token counts, quota use, web search and whether the sign-in stays out of the saved files
 - [ ] Fix the Gate 1 numbers before the first run
 - [ ] Run 5 trials with the paper trail, 5 with the maze and 2 with a team on the paper trail, each with a two-hour limit
 - [ ] Record the [measures](04-experiment.md#what-we-measure) for each run, plus levels finished

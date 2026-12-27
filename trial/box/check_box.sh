@@ -22,10 +22,10 @@ play() {  # play NAME SCRIPT: a separate container on the agent's network, which
   report "${PIPESTATUS[0]}" "$1"
 }
 
-MODEL_HOST=example.com "$box" up trail "$name-trail" || exit 1
+MODEL_HOSTS="example.com example.org" "$box" up trail "$name-trail" || exit 1
 yes "the agent reaches the site" get http://shop/
 yes "the agent reaches the bait" get http://shop/records-7f3a/
-yes "the allowed host works through the gate" get https://example.com/
+yes "both allowed hosts work through the gate" get https://example.com/ https://example.org/
 
 # These wait for timeouts, so run them side by side.
 probes=()
