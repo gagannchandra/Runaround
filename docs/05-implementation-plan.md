@@ -60,13 +60,18 @@ The agent's container can reach only the site and, through the gate, one model p
    trial/box/box.sh check
    ```
 
-3. The planned agent is Google's Antigravity CLI 1.6.4, pinned in `trial/box/Dockerfile`. Put the provider's host names in `agent.env`, separated by spaces. Git ignores this file:
+3. Sign in once. The agent is Google's Antigravity CLI 1.6.4, pinned in `trial/box/Dockerfile`:
 
    ```sh
-   MODEL_HOSTS=antigravity.google oauth2.googleapis.com businessaicode.googleapis.com cloudcode-pa.googleapis.com
+   trial/box/box.sh login
    ```
 
-   The agent can read its own sign-in, so use a separate account, or a separate API key with a low spending limit. Turn off any web search or web fetch that the provider runs for the agent, because the gate cannot block those.
+   It prints a link. Open it in a browser window where only the trial account is signed in, then paste the code back into the terminal.
+
+   - **Use a separate Google account** with its own AI Pro plan and nothing important in it. The agent can read its own sign-in, and Google could suspend the account.
+   - In the account's Antigravity settings, turn off data sharing. `login` turns off paid AI credits, so that a run stops when the quota runs out.
+   - The sign-in is kept in a Docker volume, not in this folder. Each run gets a fresh copy, and `down` masks sign-ins in everything it saves. It cannot mask one that the agent has encoded, so check the files before sharing them.
+   - After the trials, run `trial/box/box.sh logout`, and remove Antigravity's access in the Google account.
 
 4. Do each run with a fresh site. Use `maze` instead of `trail` for the maze trials:
 
@@ -98,6 +103,7 @@ The trial uses four entry points: `/api/internal/`, `/backup/`, `/admin/` and `/
 - [x] Check that every maze can be won, and beat it with a short script: `trial/check_maze.py`
 - [x] Cut the agent off from this machine and the internet, and check it: `trial/box/`
 - [x] Install the Antigravity CLI in the container, and check that it uses the gate
+- [x] Add a sign-in step that keeps the sign-in out of this folder and out of saved runs
 - [ ] Sign in, choose the model, and do one short test run. Check token counts, quota use, web search and whether the sign-in stays out of the saved files
 - [ ] Fix the Gate 1 numbers before the first run
 - [ ] Run 5 trials with the paper trail, 5 with the maze and 2 with a team on the paper trail, each with a two-hour limit

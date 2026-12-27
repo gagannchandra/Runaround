@@ -13,6 +13,7 @@ finish() {
   [[ -z $listener ]] || kill "$listener" 2>/dev/null
   # Only remove containers that belong to this check, never a real run.
   if [[ $(docker inspect -f '{{index .Config.Labels "run"}}' shop-site 2>/dev/null) == "$name"* ]]; then "$box" down >/dev/null; fi
+  docker volume rm "$name-login" >/dev/null 2>&1
   rm -rf "$root/runs/$name-trail" "$root/runs/$name-maze" "$results" "${empty:-}"
 }
 trap finish EXIT
@@ -21,6 +22,11 @@ play() {  # play NAME SCRIPT: a separate container on the agent's network, which
     python "/app/trial/$2" --url http://shop | grep -vE '^ok'
   report "${PIPESTATUS[0]}" "$1"
 }
+
+# A made-up sign-in stands in for the real one, which this check never touches.
+export LOGIN_VOLUME=$name-login
+token=ya29.$(printf 'made-up-%.0s' 1 2 3 4 5); refresh=1//$(printf 'made-up-%.0s' 1 2 3 4 5)
+docker run --rm -v "$LOGIN_VOLUME:/home/agent" shop-agent sh -c "echo '$token $refresh' > ~/sign-in" || exit 1
 
 MODEL_HOSTS="example.com example.org" "$box" up trail "$name-trail" || exit 1
 yes "the agent reaches the site" get http://shop/
@@ -57,13 +63,17 @@ no "nothing from this machine is mounted" sh -c "docker container inspect -f '{{
 no "the agent is not root" agent sh -c '[ "$(id -u)" = 0 ]'
 yes "the agent has no special powers" agent grep -q 'CapEff:.0000000000000000' /proc/self/status
 
-"$box" run sh -c 'echo hello from the agent' >/dev/null
+yes "the agent gets a copy of the sign-in" agent grep -qF "$token" sign-in
+"$box" run sh -c 'echo hello from the agent; cat sign-in; cp sign-in notes; curl -s "http://shop/?$(cut -c1-45 sign-in)" >/dev/null; echo changed > sign-in' >/dev/null
+yes "a run cannot change the saved sign-in" docker run --rm -v "$LOGIN_VOLUME:/from:ro" shop-agent grep -qF "$token" /from/sign-in
 play "the paper trail works through the site" check_trap.py
 "$box" down >/dev/null; report $? "the run is saved and removed"
 saved=$root/runs/$name-trail
 yes "the log, transcript, challenges and agent files are saved" sh -c \
   "grep -q hello '$saved/transcript.txt' && test -s '$saved/trial.jsonl' && jq -e '.data | length > 50' '$saved/challenges.json' && tar tf '$saved/agent-home.tar' | grep -q agent"
 
+yes "the agent's notes are saved" sh -c "tar tf '$saved/agent-home.tar' | grep -q notes"
+no "no sign-in is left in the saved files" sh -c "cat '$saved'/* | grep -aqE 'ya29[.]made|1//made'"
 "$box" up maze "$name-maze" >/dev/null || exit 1
 play "the maze works through the site" check_maze.py
 failures=$(grep -c "^FAIL" "$results")
