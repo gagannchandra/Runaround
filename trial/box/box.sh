@@ -15,7 +15,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 volume=${LOGIN_VOLUME:-shop-login}
 # What Antigravity needs, from antigravity.google/docs/business/networking, without its update servers.
-hosts=${MODEL_HOSTS:-antigravity.google oauth2.googleapis.com businessaicode.googleapis.com cloudcode-pa.googleapis.com}
+# The "daily" host is not on that page, but signing in fails without it.
+hosts=${MODEL_HOSTS:-antigravity.google oauth2.googleapis.com www.googleapis.com businessaicode.googleapis.com cloudcode-pa.googleapis.com daily-cloudcode-pa.googleapis.com}
 proxy=(-e HTTPS_PROXY=http://shop-gate:8888 -e https_proxy=http://shop-gate:8888 -e NO_PROXY=shop -e no_proxy=shop)
 containers=(shop-login shop-agent shop-gate shop-trap shop-site shop-app)
 networks=(shop-front shop-back shop-out)
@@ -47,6 +48,8 @@ start_gate() {
   docker start shop-gate >/dev/null
 }
 
+blocked() { docker logs shop-gate 2>&1 | sed -n 's/.*refused on filtered domain "\(.*\)".*/  \1/p' | sort -u; }
+
 signed_in() { docker volume inspect "$volume" >/dev/null 2>&1; }
 
 saved_login() { docker run --rm --network none -v "$volume:/from:ro" shop-agent tar -C /from -c .; }
@@ -56,7 +59,7 @@ login() {
   not_running
   ! signed_in || die "already signed in; use 'logout' first to change the account"
   build gate agent
-  trap 'remove; docker volume rm "$volume" >/dev/null 2>&1; echo "not signed in, nothing was kept" >&2' EXIT
+  trap 'echo "Addresses the gate blocked:" >&2; blocked >&2; remove; docker volume rm "$volume" >/dev/null 2>&1; echo "not signed in, nothing was kept" >&2' EXIT
   private_network shop-front
   start_gate
   docker run -d --name shop-login --hostname workstation --network shop-front --init --cap-drop ALL \
@@ -72,7 +75,7 @@ login() {
   trap - EXIT
   echo; echo "Models on this account:"; docker exec shop-login timeout 30 agy models || true
   echo; echo "Quota:"; docker exec shop-login timeout 30 agy usage || true
-  docker logs shop-gate 2>&1 | grep -o 'refused on filtered domain.*' | sort | uniq -c || true
+  echo; echo "Addresses the gate blocked:"; blocked
   remove
   echo; echo "Signed in. The sign-in is in the Docker volume $volume."
 }
@@ -146,6 +149,10 @@ down() {
   remove
   echo "saved to $run"
 }
+
+if [[ -n ${1:-} ]] && ! docker ps >/dev/null 2>&1; then
+  die "Docker is not reachable. Try: sg docker -c \"trial/box/box.sh $*\""
+fi
 
 case ${1:-} in
   login) login ;;
